@@ -1,0 +1,122 @@
+-- [[ CONFIGURATION WHITELIST ]] --
+local allowedIDs = {
+    5631751255, -- Ton ID Roblox
+    -- Ajoute les futurs IDs ici
+}
+
+local player = game.Players.LocalPlayer
+local isWhitelisted = false
+
+-- [Vérification de l'ID]
+for _, id in pairs(allowedIDs) do
+    if player.UserId == id then
+        isWhitelisted = true
+        break
+    end
+end
+
+-- [Sanction si pas dans la liste]
+if not isWhitelisted then
+    player:Kick("❌ HLX HUB : Accès refusé. Tu n'es pas dans la Whitelist.")
+    return 
+end
+
+-- [[ LE RESTE DU SCRIPT ]] --
+local character = player.Character or player.CharacterAdded:Wait()
+local hrp = character:WaitForChild("HumanoidRootPart")
+
+local savedPingPos = hrp.CFrame
+local listOpen = false
+local isStealingAll = false 
+
+-- [Logique Steal]
+local function ultraSteal(targetPrompt)
+    local originalPos = hrp.CFrame
+    fireproximityprompt(targetPrompt)
+    hrp.CFrame = savedPingPos 
+    task.wait(0.05) 
+    hrp.CFrame = originalPos 
+end
+
+-- [Scanner Simplifié]
+local function refreshScan()
+    local newItems = {}
+    for _, prompt in pairs(workspace:GetDescendants()) do
+        if prompt:IsA("ProximityPrompt") then
+            local actionText = prompt.ActionText:lower()
+            local objectText = prompt.ObjectText:lower()
+            
+            if actionText:find("steal") or objectText:find("steal") then
+                table.insert(newItems, {
+                    p = prompt, 
+                    n = prompt.ObjectText:upper() ~= "" and prompt.ObjectText:upper() or "ITEM"
+                })
+            end
+        end
+    end
+    return newItems
+end
+
+-- [Interface Delta]
+local screenGui = Instance.new("ScreenGui", game.CoreGui)
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Size = UDim2.new(0, 220, 0, 120); mainFrame.Position = UDim2.new(0.75, 0, 0.3, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15); mainFrame.Active = true; mainFrame.Draggable = true
+Instance.new("UICorner", mainFrame)
+
+local toggleBtn = Instance.new("TextButton", mainFrame)
+toggleBtn.Text = "🟠 OPEN LIST"; toggleBtn.Size = UDim2.new(0.9, 0, 0, 45); toggleBtn.Position = UDim2.new(0.05, 0, 0.45, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 100, 0); toggleBtn.TextColor3 = Color3.new(1,1,1); toggleBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", toggleBtn)
+
+local listFrame = Instance.new("ScrollingFrame", mainFrame)
+listFrame.Size = UDim2.new(0, 200, 0, 220); listFrame.Position = UDim2.new(0.05, 0, 0.25, 0)
+listFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25); listFrame.Visible = false; listFrame.BorderSizePixel = 0
+Instance.new("UIListLayout", listFrame).Padding = UDim.new(0, 5)
+
+local stealAllBtn = Instance.new("TextButton", mainFrame)
+stealAllBtn.Text = "🏴‍☠️ SMART STEAL ALL"; stealAllBtn.Size = UDim2.new(0.9, 0, 0, 35)
+stealAllBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 50); stealAllBtn.TextColor3 = Color3.new(1,1,1); stealAllBtn.Font = Enum.Font.GothamBold; stealAllBtn.Visible = false
+Instance.new("UICorner", stealAllBtn)
+
+-- [Loop]
+task.spawn(function()
+    while true do
+        task.wait(0.8)
+        if listOpen and not isStealingAll then
+            local items = refreshScan()
+            for _, child in pairs(listFrame:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
+            for _, data in ipairs(items) do
+                local btn = Instance.new("TextButton", listFrame)
+                btn.Text = data.n
+                btn.Size = UDim2.new(0.95, 0, 0, 35); btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+                btn.TextColor3 = Color3.new(1, 1, 1); btn.TextScaled = true; btn.Parent = listFrame; btn.Font = Enum.Font.GothamBold
+                Instance.new("UICorner", btn)
+                btn.MouseButton1Click:Connect(function() ultraSteal(data.p) end)
+            end
+        end
+    end
+end)
+
+-- [Toggle UI]
+toggleBtn.MouseButton1Click:Connect(function()
+    listOpen = not listOpen
+    listFrame.Visible, stealAllBtn.Visible = listOpen, listOpen
+    mainFrame.Size = listOpen and UDim2.new(0, 220, 0, 400) or UDim2.new(0, 220, 0, 120)
+    toggleBtn.Text = listOpen and "❌ CLOSE" or "🟠 OPEN LIST"
+    toggleBtn.Position = listOpen and UDim2.new(0.05, 0, 0.12, 0) or UDim2.new(0.05, 0, 0.45, 0)
+    stealAllBtn.Position = UDim2.new(0.05, 0, 0.88, 0)
+end)
+
+-- [Auto Steal]
+stealAllBtn.MouseButton1Click:Connect(function()
+    if isStealingAll then return end
+    isStealingAll = true
+    stealAllBtn.Text = "⚡ RAIDING..."
+    local itemsToSteal = refreshScan()
+    for _, item in ipairs(itemsToSteal) do
+        ultraSteal(item.p)
+        task.wait(0.70)
+    end
+    isStealingAll, stealAllBtn.Text = false, "🏴‍☠️ SMART STEAL ALL"
+end)
